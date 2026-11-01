@@ -1,5 +1,5 @@
 import { app } from "../../scripts/app.js";
-import { createToggle, createArrowButton, createDragHandle, updateEntrySelection, createExpandButton, createLockButton, updateLockButtonState, createAddLoraButton, createWidgetMenuButton, createRemoveLoraButton, createStrengthDragHandle } from "./loras_widget_components.js";
+import { createToggle, createArrowButton, createDragHandle, updateEntrySelection, createExpandButton, createLockButton, updateLockButtonState, createAddLoraButton, createWidgetMenuButton, createRemoveLoraButton, createStrengthDragHandle, createScheduleButton, createScheduleSlider } from "./loras_widget_components.js";
 import { openLoraQuickPanel } from "./lora_quick_panel.js";
 import { 
   parseLoraValue, 
@@ -123,6 +123,8 @@ export function addLorasWidget(node, name, opts, callback) {
 
   // Check if this is a randomizer node (lock button instead of drag handle)
   const isRandomizerNode = opts?.isRandomizerNode === true;
+  // Only nodes with a HOOKS output can honor per-LoRA sampling schedules
+  const isSchedulable = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(node?.comfyClass);
 
   // Initialize default value
   const defaultValue = opts?.defaultVal || [];
@@ -579,6 +581,7 @@ export function addLorasWidget(node, name, opts, callback) {
             e.target.closest('.lm-lora-drag-handle') ||
             e.target.closest('.lm-lora-lock-button') ||
             e.target.closest('.lm-lora-expand-button') ||
+            e.target.closest('.lm-lora-schedule-button') ||
             e.target.closest('.lm-lora-info-button') ||
             e.target.closest('.lm-lora-curve-button') ||
             e.target.closest('.lm-lora-remove-button') ||
@@ -866,8 +869,9 @@ export function addLorasWidget(node, name, opts, callback) {
       const leftSection = document.createElement("div");
       leftSection.className = "lm-lora-entry-left";
 
+      const scheduled = isSchedulable && !!loraData.scheduled;
       const followsCurve = rowFollowsCurve(loraData.curve);
-      const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(node?.comfyClass);
+      const supportsCurve = isSchedulable && !scheduled;
       const curveActive = supportsCurve && followsCurve;
       loraEl.classList.toggle("lm-lora-entry--curve", curveActive);
       const openCurve = (event) => {
@@ -928,6 +932,19 @@ export function addLorasWidget(node, name, opts, callback) {
         leftSection.appendChild(thumbnailEl);
       }
       leftSection.appendChild(nameArea);
+      if (isSchedulable) {
+        leftSection.appendChild(createScheduleButton(!!loraData.scheduled, (scheduled) => {
+          const lorasData = parseLoraValue(widget.value);
+          const lora = lorasData.find(l => l.name === name);
+          if (lora) {
+            lora.scheduled = scheduled;
+            lora.start ??= 0;
+            lora.end ??= 100;
+            updateWidgetValue(formatLoraValue(lorasData));
+          }
+        }));
+      }
+
       if (curveButton) leftSection.appendChild(curveButton);
       leftSection.appendChild(infoButton);
 
@@ -1085,6 +1102,25 @@ export function addLorasWidget(node, name, opts, callback) {
           event.stopPropagation();
         });
 
+      }
+
+      if (scheduled) {
+        const scheduleEl = document.createElement("div");
+        scheduleEl.className = "lm-lora-schedule-entry";
+        scheduleEl.dataset.loraName = name;
+        scheduleEl.dataset.active = active ? "true" : "false";
+
+        // No name label: every slider gets the same width so ranges line up across LoRAs
+        scheduleEl.appendChild(createScheduleSlider(Number(loraData.start ?? 0), Number(loraData.end ?? 100), (start, end) => {
+          const lorasData = parseLoraValue(widget.value);
+          const lora = lorasData.find(l => l.name === name);
+          if (lora) {
+            lora.start = start;
+            lora.end = end;
+            updateWidgetValue(formatLoraValue(lorasData));
+          }
+        }));
+        container.appendChild(scheduleEl);
       }
     });
     

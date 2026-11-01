@@ -674,6 +674,9 @@ export function mergeLoras(lorasText, lorasArr) {
         locked: lora.locked !== undefined ? lora.locked : false,
         ...(lora.lbw !== undefined ? { lbw: lora.lbw } : {}),
         ...(lora.curve !== undefined ? { curve: lora.curve } : {}),
+        ...(lora.scheduled !== undefined ? { scheduled: lora.scheduled } : {}),
+        ...(lora.start !== undefined ? { start: lora.start } : {}),
+        ...(lora.end !== undefined ? { end: lora.end } : {}),
       });
       usedNames.add(lora.name);
     }

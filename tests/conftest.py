@@ -83,14 +83,17 @@ setattr(comfy_mock, "lora_convert", MockModule("comfy.lora_convert"))
 setattr(comfy_mock, "model_management", MockModule("comfy.model_management"))
 setattr(comfy_mock, "comfy_types", MockModule("comfy.comfy_types"))
 setattr(comfy_mock.comfy_types, "IO", mock.MagicMock())
+setattr(comfy_mock, "hooks", MockModule("comfy.hooks"))
+for _name in ("HookGroup", "HookKeyframeGroup", "HookKeyframe", "create_hook_lora"):
+    setattr(comfy_mock.hooks, _name, mock.MagicMock())
 sys.modules['comfy'] = comfy_mock
 sys.modules['comfy.utils'] = comfy_mock.utils
+sys.modules['comfy.hooks'] = comfy_mock.hooks
 sys.modules['comfy.sd'] = comfy_mock.sd
 sys.modules['comfy.lora'] = comfy_mock.lora
 sys.modules['comfy.lora_convert'] = comfy_mock.lora_convert
 sys.modules['comfy.model_management'] = comfy_mock.model_management
 sys.modules['comfy.comfy_types'] = comfy_mock.comfy_types
-sys.modules['comfy.hooks'] = MockModule("comfy.hooks")
 
 execution_mock = MockModule("execution")
 setattr(execution_mock, "PromptExecutor", mock.MagicMock())

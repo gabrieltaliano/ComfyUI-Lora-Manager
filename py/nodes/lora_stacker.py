@@ -1,6 +1,6 @@
 import os
-from ..utils.utils import get_lora_info
-from .utils import FlexibleOptionalInputType, any_type, apply_lora_syntax_format, extract_lora_name, get_loras_list, validate_lora_entries
+from ..utils.utils import get_lora_info, get_lora_info_absolute
+from .utils import FlexibleOptionalInputType, any_type, apply_lora_syntax_format, build_scheduled_hooks, extract_lora_name, get_loras_list, validate_lora_entries
 
 import logging
 
@@ -28,13 +28,14 @@ class LoraStackerLM:
         """Queue-time validation: reject missing local LoRAs before execution."""
         return validate_lora_entries({"loras": loras}) or True
 
-    RETURN_TYPES = ("LORA_STACK", "STRING", "STRING")
-    RETURN_NAMES = ("LORA_STACK", "trigger_words", "active_loras")
+    RETURN_TYPES = ("LORA_STACK", "STRING", "STRING", "HOOKS")
+    RETURN_NAMES = ("LORA_STACK", "trigger_words", "active_loras", "HOOKS")
     FUNCTION = "stack_loras"
     
     def stack_loras(self, text, loras, **kwargs):
         """Stacks multiple LoRAs based on the widget input without loading them."""
         stack = []
+        scheduled = []
         active_loras = []
         all_trigger_words = []
         
@@ -59,7 +60,15 @@ class LoraStackerLM:
             model_strength = float(lora['strength'])
             # Get clip strength - use model strength as default if not specified
             clip_strength = float(lora.get('clipStrength', model_strength))
-            
+
+            if lora.get('scheduled'):
+                # LORA_STACK has no room for a schedule, so scheduled rows go to HOOKS (model-only)
+                lora_path, trigger_words = get_lora_info_absolute(lora_name)
+                scheduled.append((lora_path, model_strength, float(lora.get('start', 0)), float(lora.get('end', 100))))
+                active_loras.append((lora_name, model_strength, model_strength))
+                all_trigger_words.extend(trigger_words)
+                continue
+
             # Get lora path and trigger words
             lora_path, trigger_words = get_lora_info(lora_name)
             
@@ -92,4 +101,5 @@ class LoraStackerLM:
                 
         active_loras_text = " ".join(formatted_loras)
 
-        return (stack, trigger_words_text, active_loras_text)
+        hooks = build_scheduled_hooks(scheduled, kwargs.get('prev_hooks'))
+        return (stack, trigger_words_text, active_loras_text, hooks)

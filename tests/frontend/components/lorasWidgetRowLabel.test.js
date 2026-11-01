@@ -351,6 +351,24 @@ describe('addLorasWidget header and strength controls', () => {
     expect(Number(node.widget.value[0].clipStrength)).toBeCloseTo(0.64, 2);
   });
 
+  it('restores a saved sampling range and keeps its curve when toggling the range', async () => {
+    respondWith({ loras: [{ file_name: 'one' }] });
+    const curve = { enabled: true, low: 0, high: 1 };
+    const node = await mountWidget([{ name: 'one', scheduled: true, start: 20, end: 80, curve }]);
+    const query = (selector) => node.container.querySelector(selector);
+
+    expect(query('.lm-schedule-readout').textContent).toBe('20–80%');
+    expect(query('.lm-lora-curve-button')).toBeNull();
+
+    query('.lm-lora-schedule-button').click();
+    expect(query('.lm-schedule-slider')).toBeNull();
+    expect(query('.lm-lora-curve-button').classList.contains('is-active')).toBe(true);
+
+    query('.lm-lora-schedule-button').click();
+    expect(node.widget.value[0]).toMatchObject({ scheduled: true, start: 20, end: 80, curve });
+    expect(query('.lm-schedule-readout').textContent).toBe('20–80%');
+  });
+
   it('keeps curve and info entry points consistent across active and static rows', async () => {
     respondWith({ loras: [{ file_name: 'one' }, { file_name: 'two' }] });
     const node = await mountWidget([

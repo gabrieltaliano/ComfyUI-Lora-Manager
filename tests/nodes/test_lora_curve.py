@@ -307,7 +307,7 @@ def test_stacker_carries_row_curve_as_fourth_element(monkeypatch):
         lambda name: (f"/abs/{name}.safetensors", []),
     )
     curve = {"enabled": True, "points": "[[0, 1], [1, 0]]", "low": 0.0, "high": 1.0}
-    stack, _, _ = LoraStackerLM().stack_loras(
+    stack, _, _, _ = LoraStackerLM().stack_loras(
         "",
         {"__value__": [
             {"active": True, "name": "on", "strength": 0.8, "curve": curve},

@@ -105,7 +105,7 @@ def test_loader_skips_newer_anima_lora_with_warning(monkeypatch, caplog):
     applied = _patch_loader(monkeypatch, _lora(52), mode="skip")
 
     with caplog.at_level(logging.WARNING):
-        _, _, trigger_words, loaded_loras = LoraLoaderLM().load_loras(
+        _, _, trigger_words, loaded_loras, _ = LoraLoaderLM().load_loras(
             model, "", loras=_widget_loras()
         )
 
@@ -126,7 +126,7 @@ def test_loader_skips_no_effect_anima_lora_with_warning(monkeypatch, caplog):
     applied = _patch_loader(monkeypatch, lora, mode="skip")
 
     with caplog.at_level(logging.WARNING):
-        _, _, trigger_words, loaded_loras = LoraLoaderLM().load_loras(
+        _, _, trigger_words, loaded_loras, _ = LoraLoaderLM().load_loras(
             model, "", loras=_widget_loras()
         )
 

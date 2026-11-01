@@ -256,6 +256,10 @@ app.registerExtension({
           shape: 7, // 7 is the shape of the optional input
         });
 
+        this.addInput("prev_hooks", "HOOKS", {
+          shape: 7,
+        });
+
         // Add flags to prevent callback loops
         let isUpdating = false;
         let isSyncingInput = false;

@@ -39,7 +39,7 @@ def test_lora_loader_standard_model_uses_comfy_loader(monkeypatch):
     monkeypatch.setattr("comfy.utils.load_torch_file", mock_load_torch_file)
     monkeypatch.setattr("comfy.sd.load_lora_for_models", mock_load_lora_for_models)
 
-    result_model, result_clip, trigger_words, loaded_loras = loader.load_loras(
+    result_model, result_clip, trigger_words, loaded_loras, _ = loader.load_loras(
         model,
         "",
         clip=clip,
@@ -72,7 +72,7 @@ def test_lora_loader_formats_widget_lora_names_with_colons(monkeypatch):
         lambda model_arg, clip_arg, lora_arg, model_strength, clip_strength: (model_arg, clip_arg),
     )
 
-    _, _, trigger_words, loaded_loras = loader.load_loras(
+    _, _, trigger_words, loaded_loras, _ = loader.load_loras(
         model,
         "",
         clip=clip,
@@ -105,7 +105,7 @@ def test_lora_loader_flux_model_uses_flux_helper(monkeypatch):
 
     monkeypatch.setattr("py.nodes.lora_loader.nunchaku_load_lora", mock_nunchaku_load_lora)
 
-    _, _, trigger_words, loaded_loras = loader.load_loras(
+    _, _, trigger_words, loaded_loras, _ = loader.load_loras(
         flux_model,
         "",
         lora_stack=[("stack_lora.safetensors", 0.4, 0.2)],
@@ -134,7 +134,7 @@ def test_lora_loader_qwen_model_batches_loras(monkeypatch):
 
     monkeypatch.setattr("py.nodes.lora_loader._get_nunchaku_load_qwen_loras", lambda: mock_nunchaku_load_qwen_loras)
 
-    _, result_clip, trigger_words, loaded_loras = loader.load_loras(
+    _, result_clip, trigger_words, loaded_loras, _ = loader.load_loras(
         qwen_model,
         "",
         clip="clip",
@@ -234,7 +234,7 @@ def test_lora_loader_does_not_warn_for_same_basename_in_different_folders(monkey
     )
 
     with caplog.at_level(logging.WARNING, logger="py.nodes.lora_loader"):
-        _, _, _, loaded_loras = loader.load_loras(
+        _, _, _, loaded_loras, _ = loader.load_loras(
             model,
             "",
             lora_stack=[("/abs/a/same.safetensors", 1.0, 1.0)],
@@ -307,7 +307,7 @@ def test_lbw_entry_uses_block_loader_without_changing_loaded_loras_syntax(monkey
     )
     config = {"enabled": True, "weights": {"IN04": 0.5}}
 
-    _, _, _, loaded_loras = loader.load_loras(
+    _, _, _, loaded_loras, _ = loader.load_loras(
         model,
         "",
         loras=[{"active": True, "name": "demo", "strength": 0.8, "lbw": config}],
@@ -336,3 +336,45 @@ def test_nunchaku_flux_rejects_active_lbw(monkeypatch):
                 "lbw": {"enabled": True, "weights": {"D00": 0}},
             }],
         )
+
+
+def test_lora_loader_routes_scheduled_widget_loras_to_hooks(monkeypatch):
+    loader = LoraLoaderLM()
+    model = _Model(object())
+    clip = object()
+    prev_hooks = object()
+
+    monkeypatch.setattr(
+        "py.nodes.lora_loader.get_lora_info_absolute",
+        lambda name: (f"/abs/{name}.safetensors", [f"{name}_trigger"]),
+    )
+    monkeypatch.setattr("comfy.utils.load_torch_file", lambda path, safe_load=True: {"path": path})
+    model_loads = []
+    monkeypatch.setattr(
+        "comfy.sd.load_lora_for_models",
+        lambda model_arg, clip_arg, lora_arg, model_strength, clip_strength: model_loads.append(lora_arg["path"]) or (model_arg, clip_arg),
+    )
+    hook_calls = []
+    monkeypatch.setattr(
+        "py.nodes.lora_loader.build_scheduled_hooks",
+        lambda scheduled, prev: hook_calls.append((scheduled, prev)) or "hooks",
+    )
+
+    _, _, trigger_words, loaded_loras, hooks = loader.load_loras(
+        model,
+        "",
+        clip=clip,
+        prev_hooks=prev_hooks,
+        loras={
+            "__value__": [
+                {"active": True, "name": "static", "strength": 0.5},
+                {"active": True, "name": "timed", "strength": 0.8, "clipStrength": 0.3, "scheduled": True, "start": 20, "end": 80},
+            ]
+        },
+    )
+
+    assert model_loads == ["/abs/static.safetensors"]
+    assert hook_calls == [([("/abs/timed.safetensors", 0.8, 20.0, 80.0)], prev_hooks)]
+    assert hooks == "hooks"
+    assert trigger_words == "static_trigger, timed_trigger"
+    assert loaded_loras == "<lora:static:0.5> <lora:timed:0.8>"
