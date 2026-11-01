@@ -1,4 +1,4 @@
-import { createToggle, createArrowButton, createDragHandle, updateEntrySelection, createExpandButton, updateExpandButtonState, createLockButton, updateLockButtonState } from "./loras_widget_components.js";
+import { createToggle, createArrowButton, createDragHandle, updateEntrySelection, createExpandButton, updateExpandButtonState, createLockButton, updateLockButtonState, createScheduleButton, createScheduleSlider } from "./loras_widget_components.js";
 import { 
   parseLoraValue, 
   formatLoraValue, 
@@ -31,6 +31,8 @@ export function addLorasWidget(node, name, opts, callback) {
 
   // Check if this is a randomizer node (lock button instead of drag handle)
   const isRandomizerNode = opts?.isRandomizerNode === true;
+  // Only nodes with a HOOKS output can honor per-LoRA sampling schedules
+  const isSchedulable = opts?.schedulable === true;
 
   // Initialize default value
   const defaultValue = opts?.defaultVal || [];
@@ -510,6 +512,18 @@ export function addLorasWidget(node, name, opts, callback) {
       leftSection.appendChild(dragHandleOrLockButton); // Add drag handle or lock button first
       leftSection.appendChild(toggle);
       leftSection.appendChild(expandButton); // Add expand button
+      if (isSchedulable) {
+        leftSection.appendChild(createScheduleButton(!!loraData.scheduled, (scheduled) => {
+          const lorasData = parseLoraValue(widget.value);
+          const lora = lorasData.find(l => l.name === name);
+          if (lora) {
+            lora.scheduled = scheduled;
+            lora.start ??= 0;
+            lora.end ??= 100;
+            updateWidgetValue(formatLoraValue(lorasData));
+          }
+        }));
+      }
       leftSection.appendChild(nameEl);
       
       loraEl.appendChild(leftSection);
@@ -640,6 +654,26 @@ export function addLorasWidget(node, name, opts, callback) {
         });
 
         container.appendChild(clipEl);
+      }
+
+      if (isSchedulable && loraData.scheduled) {
+        totalVisibleEntries++;
+        const scheduleEl = document.createElement("div");
+        scheduleEl.className = "lm-lora-clip-entry lm-lora-schedule-entry";
+        scheduleEl.dataset.loraName = name;
+        scheduleEl.dataset.active = active ? "true" : "false";
+
+        // No name label: every slider gets the same width so ranges line up across LoRAs
+        scheduleEl.appendChild(createScheduleSlider(Number(loraData.start ?? 0), Number(loraData.end ?? 100), (start, end) => {
+          const lorasData = parseLoraValue(widget.value);
+          const lora = lorasData.find(l => l.name === name);
+          if (lora) {
+            lora.start = start;
+            lora.end = end;
+            updateWidgetValue(formatLoraValue(lorasData));
+          }
+        }));
+        container.appendChild(scheduleEl);
       }
     });
     

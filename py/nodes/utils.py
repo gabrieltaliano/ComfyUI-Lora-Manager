@@ -39,6 +39,8 @@ import os
 import logging
 import copy
 import sys
+import comfy.hooks  # type: ignore
+import comfy.utils  # type: ignore
 import folder_paths  # type: ignore
 
 logger = logging.getLogger(__name__)
@@ -67,6 +69,25 @@ def get_loras_list(kwargs):
     else:
         logger.warning(f"Unexpected loras format: {type(loras_data)}")
         return []
+
+
+def build_scheduled_hooks(scheduled_loras, prev_hooks=None):
+    """Combine (lora_path, strength, start, end) rows into model-only HOOKS held at strength between start% and end% of sampling."""
+    hooks = prev_hooks.clone() if prev_hooks is not None else comfy.hooks.HookGroup()
+    for lora_path, strength, start, end in scheduled_loras:
+        if not 0.0 <= start < end <= 100.0:
+            raise ValueError(f"LoRA schedule must satisfy 0 <= start < end <= 100 (got {start}, {end}) for {lora_path}")
+        lora = comfy.utils.load_torch_file(lora_path, safe_load=True)
+        lora_hooks = comfy.hooks.create_hook_lora(lora=lora, strength_model=strength, strength_clip=0.0)
+        keyframes = comfy.hooks.HookKeyframeGroup()
+        if start > 0.0:
+            keyframes.add(comfy.hooks.HookKeyframe(strength=0.0, start_percent=0.0))
+        keyframes.add(comfy.hooks.HookKeyframe(strength=1.0, start_percent=start / 100.0))
+        if end < 100.0:
+            keyframes.add(comfy.hooks.HookKeyframe(strength=0.0, start_percent=end / 100.0))
+        lora_hooks.set_keyframes_on_hooks(keyframes)
+        hooks = hooks.clone_and_combine(lora_hooks)
+    return hooks
 
 
 def load_state_dict_in_safetensors(path, device="cpu", filter_prefix=""):

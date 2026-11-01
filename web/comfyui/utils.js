@@ -433,6 +433,7 @@ export function mergeLoras(lorasText, lorasArr) {
   for (const lora of lorasArr) {
     if (parsedLoras[lora.name]) {
       result.push({
+        ...lora,
         name: lora.name,
         strength: lora.strength !== undefined ? lora.strength : parsedLoras[lora.name].strength,
         active: lora.active !== undefined ? lora.active : true,

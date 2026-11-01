@@ -9,6 +9,7 @@ from ..utils.utils import get_lora_info_absolute
 from .utils import (
     FlexibleOptionalInputType,
     any_type,
+    build_scheduled_hooks,
     detect_nunchaku_model_kind,
     extract_lora_name,
     get_loras_list,
@@ -63,6 +64,7 @@ def _collect_widget_entries(kwargs):
             "model_strength": model_strength,
             "clip_strength": clip_strength,
             "trigger_words": trigger_words,
+            "schedule": (float(lora.get("start", 0)), float(lora.get("end", 100))) if lora.get("scheduled") else None,
         })
     return entries
 
@@ -141,8 +143,8 @@ class LoraLoaderLM:
             "optional": FlexibleOptionalInputType(any_type),
         }
 
-    RETURN_TYPES = ("MODEL", "CLIP", "STRING", "STRING")
-    RETURN_NAMES = ("MODEL", "CLIP", "trigger_words", "loaded_loras")
+    RETURN_TYPES = ("MODEL", "CLIP", "STRING", "STRING", "HOOKS")
+    RETURN_NAMES = ("MODEL", "CLIP", "trigger_words", "loaded_loras", "HOOKS")
     FUNCTION = "load_loras"
 
     def load_loras(self, model, text, **kwargs):
@@ -150,7 +152,9 @@ class LoraLoaderLM:
         del text
         clip = kwargs.get("clip", None)
         lora_entries = _collect_stack_entries(kwargs.get("lora_stack", None))
-        lora_entries.extend(_collect_widget_entries(kwargs))
+        widget_entries = _collect_widget_entries(kwargs)
+        scheduled_entries = [entry for entry in widget_entries if entry["schedule"]]
+        lora_entries.extend(entry for entry in widget_entries if not entry["schedule"])
 
         nunchaku_model_kind = detect_nunchaku_model_kind(model)
         if nunchaku_model_kind == "flux":
@@ -159,9 +163,22 @@ class LoraLoaderLM:
             logger.info("Detected Nunchaku Qwen-Image model")
 
         model, clip, loaded_loras, all_trigger_words = _apply_entries(model, clip, lora_entries, nunchaku_model_kind)
+        # Scheduled rows go to HOOKS (model-only, applied via conditioning) instead of being baked into MODEL
+        hooks = build_scheduled_hooks(
+            [(entry["absolute_path"], entry["model_strength"], *entry["schedule"]) for entry in scheduled_entries],
+            kwargs.get("prev_hooks"),
+        )
+        for entry in scheduled_entries:
+            loaded_loras.append({
+                "name": entry["name"],
+                "model_strength": entry["model_strength"],
+                "clip_strength": entry["model_strength"],
+                "include_clip_strength": False,
+            })
+            all_trigger_words.extend(entry["trigger_words"])
         trigger_words_text = ",, ".join(all_trigger_words) if all_trigger_words else ""
         formatted_loras_text = _format_loaded_loras(loaded_loras)
-        return (model, clip, trigger_words_text, formatted_loras_text)
+        return (model, clip, trigger_words_text, formatted_loras_text, hooks)
 
 
 class LoraTextLoaderLM:

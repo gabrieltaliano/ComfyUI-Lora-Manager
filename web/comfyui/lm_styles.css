@@ -301,6 +301,82 @@
   background-color: rgba(66, 153, 225, 0.3);
 }
 
+.lm-lora-schedule-button--active {
+  color: rgba(246, 173, 85, 0.95);
+  border-color: rgba(246, 173, 85, 0.6);
+}
+
+.lm-lora-schedule-entry {
+  border-left-color: rgba(246, 173, 85, 0.6);
+}
+
+.lm-schedule-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0 7px;
+  box-sizing: border-box;
+}
+
+.lm-schedule-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  /* quarter ticks so ranges read at a glance */
+  background:
+    linear-gradient(90deg, transparent calc(25% - 1px), rgba(226, 232, 240, 0.25) 25%, transparent calc(25% + 1px),
+      transparent calc(50% - 1px), rgba(226, 232, 240, 0.25) 50%, transparent calc(50% + 1px),
+      transparent calc(75% - 1px), rgba(226, 232, 240, 0.25) 75%, transparent calc(75% + 1px)),
+    rgba(20, 24, 32, 0.8);
+}
+
+.lm-schedule-range {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: rgba(246, 173, 85, 0.75);
+  cursor: grab;
+  touch-action: none;
+}
+
+.lm-schedule-range:active {
+  cursor: grabbing;
+}
+
+.lm-schedule-handle {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #f6ad55;
+  border: 2px solid rgba(20, 24, 32, 0.9);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.lm-schedule-handle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(246, 173, 85, 0.6);
+}
+
+.lm-schedule-readout {
+  width: 56px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(226, 232, 240, 0.8);
+}
+
+.lm-lora-schedule-entry[data-active="false"] .lm-schedule-slider {
+  opacity: 0.5;
+}
+
 .lm-lora-expand-button:focus {
   outline: none;
 }
